@@ -30,7 +30,6 @@ import {
   MessageCircle,
   PanelBottom,
   PanelTop,
-  Phone,
   Plus,
   Printer,
   RefreshCw,
@@ -43,8 +42,6 @@ import {
   SlidersHorizontal,
   Sparkles,
   Stethoscope,
-  TrendingDown,
-  TrendingUp,
   User,
   Users,
   Wifi,
@@ -145,6 +142,9 @@ const formatDecimalID = (num, digits = 1) => {
   return num.toFixed(digits).replace('.', ',');
 };
 
+/** Sanitize any em-dash or en-dash into standard ASCII hyphen (-) for exported reports */
+const sanitizeDashes = (text) => String(text ?? '').replace(/[\u2013\u2014]/g, '-');
+
 const computeAgeMonths = (dobISO, refMonthYM) => {
   if (!dobISO || !refMonthYM) return 0;
   const [by, bm, bd] = dobISO.split('-').map(Number);
@@ -156,85 +156,103 @@ const computeAgeMonths = (dobISO, refMonthYM) => {
 };
 
 // ============================================================================
-// 3. WHO 2006 CHILD GROWTH STANDARDS (LMS TABLES 0-59 MONTHS: BB/U & TB/U)
+// 3. WHO 2006 CHILD GROWTH STANDARDS (LMS TABLES 0-60 BLN) & TREND RULES
+// Format per anchor: [ageMonths, L, M, S]
 // ============================================================================
-// Key reference ages (months) with published WHO 2006 LMS parameters [age, L, M, S]
 const WHO_WFA_BOYS = [
   [0, 0.3487, 3.3464, 0.14602],
+  [1, 0.2297, 4.4709, 0.13395],
+  [2, 0.1970, 5.5675, 0.12385],
   [3, 0.1738, 6.3762, 0.11727],
-  [6, 0.1738, 7.934, 0.10958],
-  [9, 0.1738, 8.9014, 0.10718],
-  [12, 0.1738, 9.6479, 0.1066],
-  [18, 0.1738, 10.9426, 0.10722],
-  [24, 0.1297, 12.1515, 0.10952],
-  [30, 0.0825, 13.3081, 0.11284],
-  [36, 0.0315, 14.3429, 0.1166],
-  [42, -0.0211, 15.3316, 0.12055],
-  [48, -0.0736, 16.3489, 0.12456],
-  [54, -0.1247, 17.3426, 0.12867],
-  [60, -0.1731, 18.3366, 0.13289]
+  [4, 0.1553, 7.0023, 0.11316],
+  [6, 0.1260, 7.9340, 0.10918],
+  [9, 0.0910, 8.9014, 0.10665],
+  [12, 0.0602, 9.6479, 0.10599],
+  [15, 0.0329, 10.3080, 0.10602],
+  [18, 0.0080, 10.9415, 0.10655],
+  [24, -0.0380, 12.1515, 0.10862],
+  [30, -0.0794, 13.3046, 0.11127],
+  [36, -0.1174, 14.3429, 0.11426],
+  [42, -0.1520, 15.3490, 0.11749],
+  [48, -0.1840, 16.3489, 0.12082],
+  [54, -0.2136, 17.3427, 0.12420],
+  [60, -0.2410, 18.3366, 0.12764]
 ];
 
 const WHO_WFA_GIRLS = [
   [0, 0.3809, 3.2322, 0.14171],
-  [3, 0.1077, 5.8458, 0.12154],
-  [6, 0.0257, 7.297, 0.11675],
-  [9, -0.0175, 8.2254, 0.11564],
-  [12, -0.0448, 8.9481, 0.11583],
-  [18, -0.0757, 10.2315, 0.11761],
-  [24, -0.1149, 11.4775, 0.12071],
-  [30, -0.1513, 12.6901, 0.1244],
-  [36, -0.1819, 13.8503, 0.12847],
-  [42, -0.207, 14.9598, 0.13279],
-  [48, -0.228, 16.0697, 0.13731],
-  [54, -0.2458, 17.1618, 0.14198],
-  [60, -0.2611, 18.2193, 0.14677]
+  [1, 0.1714, 4.1873, 0.13724],
+  [2, 0.0962, 5.1282, 0.13000],
+  [3, 0.0402, 5.8458, 0.12619],
+  [4, -0.0050, 6.4237, 0.12402],
+  [6, -0.0756, 7.2970, 0.12204],
+  [9, -0.1380, 8.2021, 0.12095],
+  [12, -0.1790, 8.9481, 0.12032],
+  [15, -0.2055, 9.6033, 0.11997],
+  [18, -0.2232, 10.2261, 0.11996],
+  [24, -0.2450, 11.4775, 0.12085],
+  [30, -0.2591, 12.7077, 0.12264],
+  [36, -0.2704, 13.8503, 0.12516],
+  [42, -0.2810, 14.9718, 0.12829],
+  [48, -0.2921, 16.0697, 0.13182],
+  [54, -0.3042, 17.1620, 0.13567],
+  [60, -0.3170, 18.2193, 0.13978]
 ];
 
 const WHO_LHFA_BOYS = [
   [0, 1, 49.8842, 0.03795],
+  [1, 1, 54.7244, 0.03557],
+  [2, 1, 58.4249, 0.03424],
   [3, 1, 61.4292, 0.03328],
+  [4, 1, 63.8860, 0.03257],
   [6, 1, 67.6236, 0.03165],
   [9, 1, 71.9687, 0.03117],
-  [12, 1, 75.7488, 0.03117],
-  [18, 1, 82.2587, 0.03207],
+  [12, 1, 75.7488, 0.03142],
+  [15, 1, 79.1458, 0.03208],
+  [18, 1, 82.2587, 0.03291],
   [24, 1, 87.1161, 0.03479],
   [30, 1, 91.9327, 0.03651],
-  [36, 1, 96.0835, 0.03813],
-  [42, 1, 99.9087, 0.03949],
-  [48, 1, 103.3273, 0.04065],
-  [54, 1, 106.6879, 0.04166],
-  [60, 1, 109.9938, 0.04257]
+  [36, 1, 96.0835, 0.03803],
+  [42, 1, 99.8895, 0.03932],
+  [48, 1, 103.3273, 0.04044],
+  [54, 1, 106.6668, 0.04141],
+  [60, 1, 109.9938, 0.04224]
 ];
 
 const WHO_LHFA_GIRLS = [
-  [0, 1, 49.1477, 0.0379],
-  [3, 1, 59.8029, 0.03493],
-  [6, 1, 65.7311, 0.03348],
-  [9, 1, 70.1435, 0.03317],
-  [12, 1, 74.015, 0.03335],
-  [18, 1, 80.7079, 0.03443],
-  [24, 1, 85.7153, 0.03674],
-  [30, 1, 90.6927, 0.03846],
-  [36, 1, 95.0515, 0.03995],
-  [42, 1, 99.0434, 0.04114],
-  [48, 1, 102.7312, 0.04215],
-  [54, 1, 106.1662, 0.04304],
-  [60, 1, 109.4233, 0.04386]
+  [0, 1, 49.1477, 0.03790],
+  [1, 1, 53.6872, 0.03640],
+  [2, 1, 57.0673, 0.03568],
+  [3, 1, 59.8029, 0.03520],
+  [4, 1, 62.0899, 0.03486],
+  [6, 1, 65.7311, 0.03448],
+  [9, 1, 70.1435, 0.03441],
+  [12, 1, 74.0150, 0.03479],
+  [15, 1, 77.5295, 0.03542],
+  [18, 1, 80.7079, 0.03613],
+  [24, 1, 85.7153, 0.03764],
+  [30, 1, 90.6797, 0.03899],
+  [36, 1, 95.0515, 0.04008],
+  [42, 1, 99.0242, 0.04099],
+  [48, 1, 102.7312, 0.04177],
+  [54, 1, 106.1662, 0.04245],
+  [60, 1, 109.4233, 0.04302]
 ];
 
-/** Linear interpolation on WHO LMS reference table */
 function interpolateLMS(table, ageMonths) {
   const clamped = Math.max(0, Math.min(60, ageMonths));
-  for (let i = 0; i < table.length - 1; i += 1) {
-    const [a0, l0, m0, s0] = table[i];
-    const [a1, l1, m1, s1] = table[i + 1];
-    if (clamped >= a0 && clamped <= a1) {
-      const t = a1 === a0 ? 0 : (clamped - a0) / (a1 - a0);
+  for (let i = 0; i < table.length; i += 1) {
+    if (table[i][0] === clamped) {
+      return { L: table[i][1], M: table[i][2], S: table[i][3] };
+    }
+    if (table[i][0] > clamped && i > 0) {
+      const [a0, l0, m0, s0] = table[i - 1];
+      const [a1, l1, m1, s1] = table[i];
+      const t = (clamped - a0) / (a1 - a0);
       return {
-        L: l0 + t * (l1 - l0),
-        M: m0 + t * (m1 - m0),
-        S: s0 + t * (s1 - s0)
+        L: l0 + (l1 - l0) * t,
+        M: m0 + (m1 - m0) * t,
+        S: s0 + (s1 - s0) * t
       };
     }
   }
@@ -242,36 +260,33 @@ function interpolateLMS(table, ageMonths) {
   return { L: last[1], M: last[2], S: last[3] };
 }
 
-/** Standard WHO Box-Cox Z-score formula */
-function calcZScore(value, { L, M, S }) {
-  if (!Number.isFinite(value) || value <= 0) return 0;
+function calcZScoreLMS(value, { L, M, S }) {
+  if (!Number.isFinite(value) || value <= 0 || !Number.isFinite(M) || M <= 0) return 0;
+  let z;
   if (Math.abs(L) < 1e-6) {
-    return Math.log(value / M) / S;
+    z = Math.log(value / M) / S;
+  } else {
+    z = (Math.pow(value / M, L) - 1) / (L * S);
   }
-  return (Math.pow(value / M, L) - 1) / (L * S);
+  return Number(Math.max(-6, Math.min(6, z)).toFixed(2));
 }
 
-/** Inverse LMS to plot Median / -2 SD / -3 SD lines on SVG chart */
 function valueAtZ(z, { L, M, S }) {
   if (Math.abs(L) < 1e-6) {
     return M * Math.exp(S * z);
   }
-  return M * Math.pow(1 + L * S * z, 1 / L);
+  return M * Math.pow(Math.max(0.01, 1 + L * S * z), 1 / L);
 }
 
-/** Evaluate BB/U (WFA) and TB/U (LHFA) per Kemenkes / WHO 2006 thresholds */
 function evaluateWHO(sex, ageMonths, weightKg, heightCm) {
-  const wfaTable = sex === 'L' ? WHO_WFA_BOYS : WHO_WFA_GIRLS;
-  const lhfaTable = sex === 'L' ? WHO_LHFA_BOYS : WHO_LHFA_GIRLS;
+  const wfaLMS = interpolateLMS(sex === 'L' ? WHO_WFA_BOYS : WHO_WFA_GIRLS, ageMonths);
+  const lhfaLMS = interpolateLMS(sex === 'L' ? WHO_LHFA_BOYS : WHO_LHFA_GIRLS, ageMonths);
 
-  const wfaLMS = interpolateLMS(wfaTable, ageMonths);
-  const lhfaLMS = interpolateLMS(lhfaTable, ageMonths);
-
-  const wfaZ = calcZScore(weightKg, wfaLMS);
-  const lhfaZ = calcZScore(heightCm, lhfaLMS);
+  const wfaZ = calcZScoreLMS(weightKg, wfaLMS);
+  const lhfaZ = calcZScoreLMS(heightCm, lhfaLMS);
 
   let bbuLabel = 'BB Normal';
-  let bbuLevel = 'normal'; // normal | warning | danger | info
+  let bbuLevel = 'ok';
   if (wfaZ < -3) {
     bbuLabel = 'BB Sangat Kurang';
     bbuLevel = 'danger';
@@ -280,11 +295,11 @@ function evaluateWHO(sex, ageMonths, weightKg, heightCm) {
     bbuLevel = 'warning';
   } else if (wfaZ > 1) {
     bbuLabel = 'Risiko BB Lebih';
-    bbuLevel = 'info';
+    bbuLevel = 'warning';
   }
 
-  let tbuLabel = 'Tinggi Normal';
-  let tbuLevel = 'normal';
+  let tbuLabel = 'Normal';
+  let tbuLevel = 'ok';
   if (lhfaZ < -3) {
     tbuLabel = 'Sangat Pendek (Stunting Berat)';
     tbuLevel = 'danger';
@@ -293,113 +308,71 @@ function evaluateWHO(sex, ageMonths, weightKg, heightCm) {
     tbuLevel = 'warning';
   } else if (lhfaZ > 3) {
     tbuLabel = 'Tinggi';
-    tbuLevel = 'info';
+    tbuLevel = 'ok';
   }
 
-  const isStuntingRisk = lhfaZ < -2;
-  const isUnderweight = wfaZ < -2;
-
   return {
-    wfaZ: Number(wfaZ.toFixed(2)),
-    lhfaZ: Number(lhfaZ.toFixed(2)),
+    wfaZ,
+    lhfaZ,
+    wfaMedian: Number(wfaLMS.M.toFixed(1)),
+    lhfaMedian: Number(lhfaLMS.M.toFixed(1)),
     bbuLabel,
     bbuLevel,
     tbuLabel,
     tbuLevel,
-    isStuntingRisk,
-    isUnderweight,
-    wfaMedian: Number(wfaLMS.M.toFixed(1)),
-    lhfaMedian: Number(lhfaLMS.M.toFixed(1))
+    isUnderweight: wfaZ < -2,
+    isStuntingRisk: lhfaZ < -2
   };
 }
 
-/** Evaluate Posyandu Monthly Weight Gain Trend (N, T, 2T, B, O) */
-function evaluateTrend(childMeasurements, targetMonth, draftWeight = null) {
-  const mapByMonth = {};
-  childMeasurements.forEach((m) => {
-    mapByMonth[m.month] = m;
-  });
+/** Evaluate monthly weight trend (N, T, 2T, B, O) based on KBM >= 0.2 kg */
+function evaluateTrend(childMeas, selectedMonth, liveWeightKg = null) {
+  const mapByMonth = new Map();
+  childMeas.forEach((m) => mapByMonth.set(m.month, m));
 
-  const curr =
-    draftWeight !== null
-      ? { month: targetMonth, weightKg: draftWeight }
-      : mapByMonth[targetMonth];
+  if (typeof liveWeightKg === 'number' && Number.isFinite(liveWeightKg)) {
+    mapByMonth.set(selectedMonth, {
+      ...(mapByMonth.get(selectedMonth) || {}),
+      month: selectedMonth,
+      weightKg: liveWeightKg
+    });
+  }
 
+  const curr = mapByMonth.get(selectedMonth);
   if (!curr) {
-    return {
-      code: 'ABSEN',
-      label: 'Tidak Hadir Bulan Ini',
-      deltaKg: null,
-      is2T: false,
-      isT: false
-    };
+    return { code: 'O', label: 'Absen', is2T: false, deltaKg: null };
   }
 
-  const prev1Month = getPrevMonth(targetMonth);
-  const prev2Month = getPrevMonth(prev1Month);
-  const m1 = mapByMonth[prev1Month];
-  const m2 = mapByMonth[prev2Month];
+  const prevMonth1 = getPrevMonth(selectedMonth);
+  const prev1 = mapByMonth.get(prevMonth1);
 
-  const earlierCount = childMeasurements.filter((m) => m.month < targetMonth).length;
-  if (earlierCount === 0) {
-    return {
-      code: 'B',
-      label: 'Baru Pertama Timbang',
-      deltaKg: null,
-      is2T: false,
-      isT: false
-    };
+  if (!prev1) {
+    const hasEarlier = Array.from(mapByMonth.keys()).some((m) => m < selectedMonth);
+    if (!hasEarlier) {
+      return { code: 'B', label: 'Baru Pertama Timbang', is2T: false, deltaKg: null };
+    }
+    return { code: 'O', label: 'Bulan Lalu Absen', is2T: false, deltaKg: null };
   }
 
-  if (!m1) {
-    return {
-      code: 'O',
-      label: 'Bulan Lalu Tidak Hadir',
-      deltaKg: null,
-      is2T: false,
-      isT: false
-    };
+  const delta1 = Number((curr.weightKg - prev1.weightKg).toFixed(2));
+  if (delta1 >= 0.2) {
+    return { code: 'N', label: 'Naik', is2T: false, deltaKg: delta1 };
   }
 
-  const delta1 = Number((curr.weightKg - m1.weightKg).toFixed(2));
-  // Minimum KBM threshold simplified for rapid cadre screening (>= +0.2 kg gain)
-  const gainedNow = delta1 >= 0.2;
-
-  if (gainedNow) {
-    return {
-      code: 'N',
-      label: `Naik (+${formatDecimalID(delta1, 1)} kg)`,
-      deltaKg: delta1,
-      is2T: false,
-      isT: false
-    };
-  }
-
-  // Did not gain adequately this month; check consecutive month (2T)
-  if (m2) {
-    const deltaPrev = Number((m1.weightKg - m2.weightKg).toFixed(2));
-    if (deltaPrev < 0.2) {
-      return {
-        code: '2T',
-        label: '2 Bulan Berturut Tidak Naik (2T)',
-        deltaKg: delta1,
-        is2T: true,
-        isT: true
-      };
+  const prevMonth2 = getPrevMonth(prevMonth1);
+  const prev2 = mapByMonth.get(prevMonth2);
+  if (prev2) {
+    const delta2 = Number((prev1.weightKg - prev2.weightKg).toFixed(2));
+    if (delta2 < 0.2) {
+      return { code: '2T', label: '2x Tidak Naik', is2T: true, deltaKg: delta1 };
     }
   }
 
-  return {
-    code: 'T',
-    label: delta1 <= 0 ? `Tidak Naik (${formatDecimalID(delta1, 1)} kg)` : `Naik Tipis (+${formatDecimalID(delta1, 1)} kg)`,
-    deltaKg: delta1,
-    is2T: false,
-    isT: true
-  };
+  return { code: 'T', label: 'Tidak Naik', is2T: false, deltaKg: delta1 };
 }
 
 // ============================================================================
-// 4. SYNTHETIC DATASET (8 BALITA 0-59 BLN — POSYANDU MELATI RW 04)
+// 4. SYNTHETIC DATASET (8 BALITA 0-59 BLN - POSYANDU MELATI RW 04)
 // ============================================================================
 const SEED_CHILDREN = [
   {
@@ -698,7 +671,7 @@ function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-[75] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4 no-print"
+      className="fixed inset-0 z-[75] bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4 no-print"
     >
       <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-200 space-y-4">
         <div className="space-y-1.5">
@@ -945,7 +918,7 @@ function WHOLegendDrawer({ open, onClose, embedSafe = false }) {
       role="dialog"
       aria-modal="true"
       aria-label="Kamus Singkat WHO dan Kode Posyandu"
-      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
+      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
         embedSafe ? 'pb-[84px] sm:pb-4 px-2 sm:px-4' : ''
       }`}
     >
@@ -1025,7 +998,7 @@ function OnboardingModal({ open, onClose, embedSafe = false }) {
       icon: HeartHandshake,
       iconBg: 'bg-teal-700 text-white',
       title: 'Selamat Datang di KaderTrack',
-      subtitle: 'Asisten tindak lanjut pertumbuhan balita untuk kader Posyandu (0–59 bulan).',
+      subtitle: 'Asisten tindak lanjut pertumbuhan balita untuk kader Posyandu (0-59 bulan).',
       points: [
         'Melengkapi aplikasi ASIK Kemenkes dengan daftar kunjungan rumah di hari yang sama.',
         'Dirancang minim ketik dengan tombol besar agar nyaman di HP maupun laptop.',
@@ -1063,7 +1036,7 @@ function OnboardingModal({ open, onClose, embedSafe = false }) {
       title: 'Tetap Jalan Offline & Rekap 1-Ketuk',
       subtitle: 'Tidak perlu menyalin buku register berkali-kali ke laporan bulanan Puskesmas.',
       points: [
-        'Coba tombol "Simulasi Offline" di bilah atas — semua data aman tersimpan lokal lalu sinkron otomatis saat online.',
+        'Coba tombol "Simulasi Offline" di bilah atas - semua data aman tersimpan lokal lalu sinkron otomatis saat online.',
         'Buka tab Rekap untuk melihat SKDN, progres tindak lanjut 7 hari, dan daftar rujukan prioritas.',
         'Ekspor laporan instan lewat Salin WhatsApp, Unduh CSV (Excel), atau Cetak PDF.'
       ]
@@ -1079,7 +1052,7 @@ function OnboardingModal({ open, onClose, embedSafe = false }) {
       role="dialog"
       aria-modal="true"
       aria-label="Panduan Interaktif KaderTrack"
-      className={`fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
+      className={`fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
         embedSafe ? 'pb-[84px] sm:pb-4 px-2 sm:px-4' : ''
       }`}
     >
@@ -1223,7 +1196,7 @@ function QuickMissionCard({
       className={`rounded-3xl border-2 p-4 sm:p-5 transition ${
         allDone
           ? 'bg-emerald-50/80 border-emerald-300'
-          : 'bg-white border-teal-200 shadow-xs'
+          : 'bg-white border-teal-200 shadow-sm'
       }`}
     >
       <div className="flex items-start justify-between gap-3">
@@ -1378,7 +1351,7 @@ function SignInScreen({ onQuickDemo, onEmailLogin, onOpenGuide, embedSafe = fals
               Akses Cepat Uji Coba & Evaluasi
             </div>
             <p className="text-xs text-slate-700 leading-relaxed">
-              Langsung coba aplikasi dengan <strong>8 data sintetis balita (0–59 bln)</strong> lengkap dengan panduan interaktif untuk <strong>Posyandu Melati RW 04</strong>.
+              Langsung coba aplikasi dengan <strong>8 data sintetis balita (0-59 bln)</strong> lengkap dengan panduan interaktif untuk <strong>Posyandu Melati RW 04</strong>.
             </p>
             <button
               type="button"
@@ -1386,7 +1359,7 @@ function SignInScreen({ onQuickDemo, onEmailLogin, onOpenGuide, embedSafe = fals
               className="w-full min-h-[54px] px-5 py-3.5 rounded-2xl bg-teal-700 hover:bg-teal-800 active:scale-[0.99] text-white font-extrabold text-base shadow-lg shadow-teal-700/25 flex items-center justify-center gap-2.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 focus-visible:ring-offset-2"
             >
               <Baby className="w-5 h-5" />
-              <span>Masuk Demo — Posyandu Melati RW 04</span>
+              <span>Masuk Demo - Posyandu Melati RW 04</span>
             </button>
 
             <button
@@ -1471,7 +1444,7 @@ function SignInScreen({ onQuickDemo, onEmailLogin, onOpenGuide, embedSafe = fals
           )}
 
           <p className="text-[11px] text-center text-slate-500 leading-relaxed pt-1">
-            Dikembangkan oleh <strong>Sok Sibuk Tim</strong> (GDG ITB Hackathon — Case 2).
+            Dikembangkan oleh <strong>Sok Sibuk Tim</strong> (GDG ITB Hackathon - Case 2).
             Data balita pada mode ini adalah data sintetis untuk uji coba.
           </p>
         </div>
@@ -1538,7 +1511,7 @@ function RegisterChildModal({ open, selectedMonth, onClose, onSave, embedSafe = 
       role="dialog"
       aria-modal="true"
       aria-label="Daftar Balita Baru"
-      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
+      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
         embedSafe ? 'pb-[84px] sm:pb-4 px-2 sm:px-4' : ''
       }`}
     >
@@ -1557,7 +1530,7 @@ function RegisterChildModal({ open, selectedMonth, onClose, onSave, embedSafe = 
             </div>
             <div>
               <h3 className="text-base font-extrabold text-slate-900">Daftar Balita Baru</h3>
-              <p className="text-xs text-slate-500">Usia 0–59 bulan • Posyandu Melati RW 04</p>
+              <p className="text-xs text-slate-500">Usia 0-59 bulan • Posyandu Melati RW 04</p>
             </div>
           </div>
           <button
@@ -1795,7 +1768,7 @@ function ChildDetailDrawer({
       role="dialog"
       aria-modal="true"
       aria-label={`Detail dan Penimbangan ${child.name}`}
-      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center sm:justify-end no-print ${
+      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center sm:justify-end no-print ${
         embedSafe ? 'pb-[84px] sm:pb-0 px-2 sm:px-0' : ''
       }`}
     >
@@ -2105,7 +2078,7 @@ const VISIT_STATUS_LEVELS = [
   {
     id: 'completed',
     level: 'Level 1 • Tuntas',
-    title: 'Tuntas — Edukasi Diterima',
+    title: 'Tuntas - Edukasi Diterima',
     consequence: 'Selesai bulan ini',
     desc: 'Ibu memahami saran gizi/PMT. Anak ditandai selesai tindak lanjut & dihitung dalam SLA <= 7 hari.',
     icon: CheckCircle2,
@@ -2117,7 +2090,7 @@ const VISIT_STATUS_LEVELS = [
   {
     id: 'reschedule',
     level: 'Level 2 • Tunda',
-    title: 'Belum Bertemu — Jadwal Ulang',
+    title: 'Belum Bertemu - Jadwal Ulang',
     consequence: 'Tetap di antrean aktif',
     desc: 'Rumah kosong atau ibu sedang bekerja. Anak tetap berada di daftar aktif dengan tanggal kunjungan ulang.',
     icon: CalendarClock,
@@ -2168,7 +2141,9 @@ function HomeVisitModal({ item, selectedMonth, existingVisit, onClose, onSaveVis
     if (nextStatus === 'reschedule' && !actions.includes('Rumah Sedang Kosong')) {
       setActions(['Rumah Sedang Kosong']);
     } else if (nextStatus === 'refer' && !actions.includes('Diberi Surat Rujukan')) {
-      setActions((prev) => Array.from(new Set([...prev.filter((a) => a !== 'Rumah Sedang Kosong'), 'Diberi Surat Rujukan'])));
+      setActions((prev) =>
+        Array.from(new Set([...prev.filter((a) => a !== 'Rumah Sedang Kosong'), 'Diberi Surat Rujukan']))
+      );
     } else if (nextStatus === 'completed') {
       setActions((prev) => {
         const cleaned = prev.filter((a) => a !== 'Rumah Sedang Kosong');
@@ -2207,7 +2182,7 @@ function HomeVisitModal({ item, selectedMonth, existingVisit, onClose, onSaveVis
       role="dialog"
       aria-modal="true"
       aria-label={`Catat Kunjungan Rumah ${item.child.name}`}
-      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
+      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
         embedSafe ? 'pb-[84px] sm:pb-4 px-2 sm:px-4' : ''
       }`}
     >
@@ -2483,7 +2458,7 @@ function SettingsModal({
       role="dialog"
       aria-modal="true"
       aria-label="Pengaturan, Panduan, dan Akun Kader"
-      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
+      className={`fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4 no-print ${
         embedSafe ? 'pb-[84px] sm:pb-4 px-2 sm:px-4' : ''
       }`}
     >
@@ -2568,7 +2543,7 @@ function SettingsModal({
             <div className="flex items-center justify-between text-xs">
               <span className="font-extrabold text-slate-900 flex items-center gap-1.5">
                 <Cloud className="w-4 h-4 text-teal-700" />
-                {effectivelyOnline ? 'Online — Tersinkronisasi' : 'Mode Offline — Antrean Lokal'}
+                {effectivelyOnline ? 'Online - Tersinkronisasi' : 'Mode Offline - Antrean Lokal'}
               </span>
               <span className="text-slate-500 font-semibold">
                 {pendingCount > 0 ? `${pendingCount} antrean` : lastSyncedAt.toLocaleTimeString('id-ID')}
@@ -2858,8 +2833,8 @@ export default function App() {
     );
     showToast(
       next
-        ? 'Mode Offline aktif — semua perubahan akan masuk antrean lokal hingga online kembali.'
-        : 'Kembali Online — memeriksa antrean sinkronisasi lokal...',
+        ? 'Mode Offline aktif - semua perubahan akan masuk antrean lokal hingga online kembali.'
+        : 'Kembali Online - memeriksa antrean sinkronisasi lokal...',
       next ? 'warning' : 'info'
     );
   };
@@ -2869,7 +2844,7 @@ export default function App() {
     setNavPosition(next);
     showToast(
       next === 'top'
-        ? 'Menu navigasi dipindahkan ke Atas (Sticky) — aman 100% dari bar bawah browser.'
+        ? 'Menu navigasi dipindahkan ke Atas (Sticky) - aman 100% dari bar bawah browser.'
         : 'Menu navigasi dipindahkan ke Floating Dock Bawah.',
       'info'
     );
@@ -2880,7 +2855,7 @@ export default function App() {
     setEmbedSafe(next);
     showToast(
       next
-        ? 'Mode Aman Google Sites aktif — dock bawah & modal diangkat agar tidak terpotong.'
+        ? 'Mode Aman Google Sites aktif - dock bawah & modal diangkat agar tidak terpotong.'
         : 'Mode Aman Google Sites dimatikan (tampilan standar PWA).',
       'info'
     );
@@ -2936,24 +2911,26 @@ export default function App() {
 
   const buildReferralWhatsAppLink = (item, visitData) => {
     const reasonText = item.flags.map((f) => f.label).join(', ');
-    const text = [
-      `*RUJUKAN PRIORITAS POSYANDU MELATI RW 04*`,
-      `Bulan: ${getMonthLabel(selectedMonth)}`,
-      ``,
-      `Nama Balita: ${item.child.name} (${item.ageMonths} bln, ${item.child.sex})`,
-      `Nama Ibu: ${item.child.motherName}`,
-      `Alamat: ${item.child.address}`,
-      `Indikasi: ${reasonText || 'Perlu evaluasi gizi lanjut'}`,
-      item.currentMeas
-        ? `BB / TB Terakhir: ${formatDecimalID(item.currentMeas.weightKg, 1)} kg / ${formatDecimalID(item.currentMeas.heightCm, 1)} cm`
-        : `Status Kehadiran: Tidak hadir sesi Posyandu`,
-      `Tindakan Kader: ${(visitData.actions || []).join(', ') || '-'}`,
-      visitData.notes ? `Catatan: ${visitData.notes}` : '',
-      ``,
-      `Mohon tindak lanjut pemeriksaan oleh Bidan Desa / Ahli Gizi Puskesmas. Terima kasih.`
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const text = sanitizeDashes(
+      [
+        `*RUJUKAN PRIORITAS POSYANDU MELATI RW 04*`,
+        `Bulan: ${getMonthLabel(selectedMonth)}`,
+        ``,
+        `Nama Balita: ${item.child.name} (${item.ageMonths} bln, ${item.child.sex})`,
+        `Nama Ibu: ${item.child.motherName}`,
+        `Alamat: ${item.child.address}`,
+        `Indikasi: ${reasonText || 'Perlu evaluasi gizi lanjut'}`,
+        item.currentMeas
+          ? `BB / TB Terakhir: ${formatDecimalID(item.currentMeas.weightKg, 1)} kg / ${formatDecimalID(item.currentMeas.heightCm, 1)} cm`
+          : `Status Kehadiran: Tidak hadir sesi Posyandu`,
+        `Tindakan Kader: ${(visitData.actions || []).join(', ') || '-'}`,
+        visitData.notes ? `Catatan: ${visitData.notes}` : '',
+        ``,
+        `Mohon tindak lanjut pemeriksaan oleh Bidan Desa / Ahli Gizi Puskesmas. Terima kasih.`
+      ]
+        .filter(Boolean)
+        .join('\n')
+    );
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
   };
 
@@ -3151,36 +3128,38 @@ export default function App() {
         ? metrics.referredList
             .map(
               (r, i) =>
-                `${i + 1}. ${r.child.name} (${r.ageMonths} bln) — ${r.flags.map((f) => f.label).join(', ')}${
+                `${i + 1}. ${r.child.name} (${r.ageMonths} bln) - ${r.flags.map((f) => f.label).join(', ')}${
                   r.isReferred ? ' [DIRUJUK]' : ''
                 }`
             )
             .join('\n')
         : '- Tidak ada balita rujukan bulan ini.';
 
-    const reportText = [
-      `*REKAP BULANAN POSYANDU MELATI RW 04*`,
-      `Periode: ${getMonthLabel(selectedMonth)}`,
-      `Pelapor: ${session.name}`,
-      ``,
-      `*1. Ringkasan SKDN*`,
-      `• S (Semua Balita): ${metrics.S}`,
-      `• K (Punya KIA/KMS): ${metrics.K}`,
-      `• D (Ditimbang): ${metrics.D} (D/S: ${metrics.dsPct}%)`,
-      `• N (Naik BB): ${metrics.N} (N/D: ${metrics.ndPct}%)`,
-      `• Tidak Hadir (Absen): ${metrics.absent}`,
-      ``,
-      `*2. Indikator Risiko & Tindak Lanjut*`,
-      `• 2T (2 Bln Tidak Naik): ${metrics.count2T}`,
-      `• Risiko Stunting (TB/U < -2 SD): ${metrics.countStunting}`,
-      `• BB Kurang (BB/U < -2 SD): ${metrics.countUnderweight}`,
-      `• Kunjungan Rumah <= 7 Hari: ${metrics.resolved7Days}/${metrics.flaggedTotal} (${metrics.slaPct}%)`,
-      ``,
-      `*3. Daftar Rujukan Prioritas Bidan Desa*`,
-      rujukanLines,
-      ``,
-      `_Dibuat otomatis oleh KaderTrack (WHO 2006)_`
-    ].join('\n');
+    const reportText = sanitizeDashes(
+      [
+        `*REKAP BULANAN POSYANDU MELATI RW 04*`,
+        `Periode: ${getMonthLabel(selectedMonth)}`,
+        `Pelapor: ${session.name}`,
+        ``,
+        `*1. Ringkasan SKDN*`,
+        `• S (Semua Balita): ${metrics.S}`,
+        `• K (Punya KIA/KMS): ${metrics.K}`,
+        `• D (Ditimbang): ${metrics.D} (D/S: ${metrics.dsPct}%)`,
+        `• N (Naik BB): ${metrics.N} (N/D: ${metrics.ndPct}%)`,
+        `• Tidak Hadir (Absen): ${metrics.absent}`,
+        ``,
+        `*2. Indikator Risiko & Tindak Lanjut*`,
+        `• 2T (2 Bln Tidak Naik): ${metrics.count2T}`,
+        `• Risiko Stunting (TB/U < -2 SD): ${metrics.countStunting}`,
+        `• BB Kurang (BB/U < -2 SD): ${metrics.countUnderweight}`,
+        `• Kunjungan Rumah <= 7 Hari: ${metrics.resolved7Days}/${metrics.flaggedTotal} (${metrics.slaPct}%)`,
+        ``,
+        `*3. Daftar Rujukan Prioritas Bidan Desa*`,
+        rujukanLines,
+        ``,
+        `_Dibuat otomatis oleh KaderTrack (WHO 2006)_`
+      ].join('\n')
+    );
 
     try {
       await navigator.clipboard.writeText(reportText);
@@ -3234,7 +3213,7 @@ export default function App() {
       }"`
     ]);
 
-    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const csv = sanitizeDashes([headers.join(','), ...rows.map((r) => r.join(','))].join('\n'));
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -3342,7 +3321,7 @@ export default function App() {
       />
 
       {/* ==================================================================== */}
-      {/* DESKTOP PERSISTENT LEFT SIDEBAR (lg:flex — JAKOB'S LAW)              */}
+      {/* DESKTOP PERSISTENT LEFT SIDEBAR (lg:flex - JAKOB'S LAW)              */}
       {/* ==================================================================== */}
       <aside className="hidden lg:flex lg:flex-col lg:w-64 shrink-0 bg-white border-r border-slate-200 h-full overflow-y-auto no-print">
         <div className="p-5 border-b border-slate-100">
@@ -3411,7 +3390,7 @@ export default function App() {
                 ) : (
                   <WifiOff className="w-4 h-4 text-amber-600" />
                 )}
-                {effectivelyOnline ? 'Online — Tersinkron' : 'Mode Offline'}
+                {effectivelyOnline ? 'Online - Tersinkron' : 'Mode Offline'}
               </span>
             </div>
             {pendingQueue.length > 0 ? (
@@ -3483,7 +3462,7 @@ export default function App() {
                 ) : (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-200 text-xs font-extrabold">
                     <Wifi className="w-3.5 h-3.5 shrink-0" />
-                    <span className="hidden sm:inline">Online — Tersinkron</span>
+                    <span className="hidden sm:inline">Online - Tersinkron</span>
                     <span className="sm:hidden">Online</span>
                   </span>
                 )}
@@ -3569,11 +3548,11 @@ export default function App() {
           </div>
         </header>
 
-        {/* STICKY TOP TAB BAR (MOBILE ONLY WHEN navPosition === 'top' — 100% IMMUNE TO BOTTOM CLIP) */}
+        {/* STICKY TOP TAB BAR (MOBILE ONLY WHEN navPosition === 'top' - 100% IMMUNE TO BOTTOM CLIP) */}
         {navPosition === 'top' && (
           <nav
             aria-label="Navigasi utama mobile atas"
-            className="lg:hidden shrink-0 bg-white border-b border-slate-200 px-2.5 py-1.5 shadow-xs no-print"
+            className="lg:hidden shrink-0 bg-white border-b border-slate-200 px-2.5 py-1.5 shadow-sm no-print"
           >
             <div className="grid grid-cols-4 gap-1.5">
               {navItems.map((item) => {
@@ -3587,7 +3566,7 @@ export default function App() {
                     onClick={() => setActiveTab(item.id)}
                     className={`min-h-[48px] px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600 ${
                       active
-                        ? 'bg-teal-700 text-white shadow-xs'
+                        ? 'bg-teal-700 text-white shadow-sm'
                         : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
                     }`}
                   >
@@ -3787,7 +3766,7 @@ export default function App() {
                           key={child.id}
                           type="button"
                           onClick={() => setActiveChildId(child.id)}
-                          className="text-left bg-white hover:border-teal-400 rounded-3xl border-2 border-slate-200 p-4 transition flex flex-col gap-3 shadow-2xs"
+                          className="text-left bg-white hover:border-teal-400 rounded-3xl border-2 border-slate-200 p-4 transition flex flex-col gap-3 shadow-sm"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
