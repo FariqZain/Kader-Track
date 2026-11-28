@@ -1501,7 +1501,7 @@ function RegisterChildModal({ open, selectedMonth, onClose, onSave, embedSafe = 
       sex,
       dob,
       motherName: motherName.trim(),
-      phone: phone.trim() || '081200000000',
+      phone: phone.trim() || '082233791264',
       address: address.trim() || 'RW 04'
     });
   };
