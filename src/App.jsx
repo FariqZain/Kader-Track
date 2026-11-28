@@ -381,7 +381,7 @@ const SEED_CHILDREN = [
     sex: 'P',
     dob: '2024-11-10', // 24 bln
     motherName: 'Ibu Siti Aminah',
-    phone: '081223445501',
+    phone: '082233791264',
     address: 'RT 01 / RW 04, Gang Melati No. 12'
   },
   {
@@ -390,7 +390,7 @@ const SEED_CHILDREN = [
     sex: 'L',
     dob: '2025-05-04', // 18 bln
     motherName: 'Ibu Dewi Lestari',
-    phone: '081223445502',
+    phone: '082233791264',
     address: 'RT 02 / RW 04, Jl. Cempaka No. 5'
   },
   {
@@ -399,7 +399,7 @@ const SEED_CHILDREN = [
     sex: 'P',
     dob: '2023-11-12', // 36 bln
     motherName: 'Ibu Rina Marlina',
-    phone: '081223445503',
+    phone: '082233791264',
     address: 'RT 03 / RW 04, Blok B No. 8'
   },
   {
@@ -408,7 +408,7 @@ const SEED_CHILDREN = [
     sex: 'L',
     dob: '2026-02-02', // 9 bln
     motherName: 'Ibu Nurlaila',
-    phone: '081223445504',
+    phone: '082233791264',
     address: 'RT 01 / RW 04, Gang Melati No. 3'
   },
   {
@@ -417,7 +417,7 @@ const SEED_CHILDREN = [
     sex: 'P',
     dob: '2025-11-08', // 12 bln
     motherName: 'Ibu Yuniarti',
-    phone: '081223445505',
+    phone: '082233791264',
     address: 'RT 04 / RW 04, Jl. Kenanga No. 19'
   },
   {
@@ -426,7 +426,7 @@ const SEED_CHILDREN = [
     sex: 'L',
     dob: '2022-11-05', // 48 bln
     motherName: 'Ibu Endang Susanti',
-    phone: '081223445506',
+    phone: '082233791264',
     address: 'RT 02 / RW 04, Jl. Cempaka No. 14'
   },
   {
@@ -435,7 +435,7 @@ const SEED_CHILDREN = [
     sex: 'P',
     dob: '2026-07-10', // 4 bln
     motherName: 'Ibu Fitri Handayani',
-    phone: '081223445507',
+    phone: '082233791264',
     address: 'RT 03 / RW 04, Blok A No. 2'
   },
   {
@@ -444,7 +444,7 @@ const SEED_CHILDREN = [
     sex: 'L',
     dob: '2024-05-01', // 30 bln
     motherName: 'Ibu Wulan Sari',
-    phone: '081223445508',
+    phone: '082233791264',
     address: 'RT 04 / RW 04, Jl. Kenanga No. 7'
   }
 ];
@@ -1501,7 +1501,7 @@ function RegisterChildModal({ open, selectedMonth, onClose, onSave, embedSafe = 
       sex,
       dob,
       motherName: motherName.trim(),
-      phone: phone.trim() || '081200000000',
+      phone: phone.trim() || '082233791264',
       address: address.trim() || 'RW 04'
     });
   };
